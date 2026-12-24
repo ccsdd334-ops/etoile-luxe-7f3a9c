@@ -1320,37 +1320,126 @@ let candidate = 'NONE';
 let candidateFrames = 0;
 let stable = 'NONE';
 let wasPresent = false;
+let gestureStarting = false;
+let gestureLoopRunning = false;
+let cameraStream = null;
 
 const GESTURE = { FIST: 1.5, OPEN: 1.72, PINCH: 0.35, MIN_HAND: 0.02 };
 
+function setGateLabel(label) {
+    const span = gestureGate.querySelector('span');
+    if (span) span.textContent = label;
+}
+
+function showGestureRetry(label, message) {
+    if (TOUCH_DEVICE) {
+        document.body.classList.add('touch-pending');
+        setGateLabel(label);
+        gestureGate.hidden = false;
+        gestureGate.disabled = false;
+        delete gestureGate.dataset.busy;
+    }
+    setStatus(message, 'dim');
+}
+
 async function startGestures() {
-    setStatus('正在唤醒星光', '');
-    try {
-        const vision = await FilesetResolver.forVisionTasks('./vendor/mediapipe/wasm');
-        landmarker = await HandLandmarker.createFromOptions(vision, {
-            baseOptions: { modelAssetPath: './vendor/mediapipe/hand_landmarker.task', delegate: 'GPU' },
-            runningMode: 'VIDEO',
-            numHands: 1,
-        });
-    } catch (err) {
-        console.warn('[étoile] gesture model unavailable', err);
-        setStatus('手势未启用 · 轻触下方按钮也能聚散', 'dim');
+    if (gestureStarting || gestureLoopRunning) return;
+    gestureStarting = true;
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        console.warn('[étoile] getUserMedia is unavailable in this browser');
+        gestureStarting = false;
+        showGestureRetry('请用系统浏览器打开', '当前浏览器不支持摄像头 · 请用 Safari 或 Chrome 打开');
         return;
     }
+
+    // IMPORTANT: ask for the camera FIRST, synchronously inside the tap. Mobile Safari drops the
+    // user-activation after a long await, so loading the AI model before this made the camera fail.
+    setStatus('请允许使用摄像头', 'live');
     try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } } });
-        video.srcObject = stream;
-        await video.play().catch(() => {});
-        await new Promise((resolve) => {
-            if (video.readyState >= 2 && video.videoWidth > 0) return resolve();
-            video.addEventListener('loadeddata', resolve, { once: true });
-            setTimeout(resolve, 1500);
-        });
-        setStatus('伸出手，让星光回应你', 'live');
-        predictWebcam();
+        if (cameraStream) cameraStream.getTracks().forEach((t) => t.stop());
+        try {
+            cameraStream = await navigator.mediaDevices.getUserMedia({
+                audio: false,
+                video: { facingMode: { ideal: 'user' }, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 30 } },
+            });
+        } catch (firstErr) {
+            if (firstErr && (firstErr.name === 'OverconstrainedError' || firstErr.name === 'TypeError')) {
+                cameraStream = await navigator.mediaDevices.getUserMedia({ audio: false, video: true });
+            } else {
+                throw firstErr;
+            }
+        }
+        video.srcObject = cameraStream;
+        video.muted = true;
+        video.autoplay = true;
+        video.setAttribute('muted', '');
+        video.setAttribute('playsinline', '');
+        video.setAttribute('webkit-playsinline', '');
+        video.style.display = 'block';
+        // do not await play here: attaching and playing straight away keeps iOS happy
+        const playPromise = video.play();
+        if (playPromise && playPromise.catch) playPromise.catch(() => {});
     } catch (err) {
-        console.warn('[étoile] camera unavailable', err);
-        setStatus('未启用摄像头 · 轻触下方按钮也能聚散', 'dim');
+        console.warn('[étoile] camera unavailable:', err && err.name, err && err.message);
+        gestureStarting = false;
+        const denied = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
+        showGestureRetry(denied ? '请在设置里允许摄像头后重试' : '摄像头没打开 · 点这里重试', denied ? '摄像头权限被拒绝 · 请在浏览器设置里允许后重试' : '未启用摄像头 · 轻触下方按钮也能聚散');
+        return;
+    }
+
+    setStatus('正在加载手势模型…', 'live');
+    try {
+        if (!landmarker) {
+            const vision = await FilesetResolver.forVisionTasks('./vendor/mediapipe/wasm');
+            let lastErr = null;
+            // Some mobile WebViews fail to create a GPU delegate; fall back to CPU transparently.
+            for (const delegate of ['GPU', 'CPU']) {
+                try {
+                    landmarker = await HandLandmarker.createFromOptions(vision, {
+                        baseOptions: { modelAssetPath: './vendor/mediapipe/hand_landmarker.task', delegate },
+                        runningMode: 'VIDEO',
+                        numHands: 1,
+                    });
+                    lastErr = null;
+                    break;
+                } catch (delegateErr) {
+                    lastErr = delegateErr;
+                    console.warn(`[étoile] hand model ${delegate} delegate failed`, delegateErr);
+                }
+            }
+            if (lastErr || !landmarker) throw lastErr || new Error('hand model unavailable');
+        }
+    } catch (err) {
+        console.warn('[étoile] gesture model unavailable', err);
+        try { if (cameraStream) cameraStream.getTracks().forEach((t) => t.stop()); } catch (_) { /* noop */ }
+        cameraStream = null;
+        video.srcObject = null;
+        gestureStarting = false;
+        showGestureRetry('模型没加载好 · 点这里重试', '手势模型加载失败 · 请重试或点下方按钮');
+        return;
+    }
+
+    // wait for the first real video frame (with a timeout so a slow phone still proceeds)
+    await new Promise((resolve) => {
+        if (video.readyState >= 2 && video.videoWidth > 0) return resolve();
+        let done = false;
+        const finish = () => { if (done) return; done = true; resolve(); };
+        video.addEventListener('loadeddata', finish, { once: true });
+        video.addEventListener('playing', finish, { once: true });
+        setTimeout(finish, 2500);
+    });
+    try { await video.play(); } catch (_) { /* muted + playsinline normally plays */ }
+    cameraStream.getVideoTracks().forEach((track) => {
+        track.addEventListener('ended', () => {
+            if (gestureLoopRunning) setStatus('摄像头被系统暂停 · 轻触重试', 'dim');
+        });
+    });
+    gestureStarting = false;
+    setStatus('伸出手，让星光回应你', 'live');
+    if (!gestureLoopRunning) {
+        gestureLoopRunning = true;
+        predictWebcam();
     }
 }
 
@@ -1541,18 +1630,22 @@ function frame(now) {
 requestAnimationFrame(frame);
 loadBakedPhotos();
 
-// On phones the camera is opened from a direct tap: that satisfies autoplay and permission rules in mobile Safari / Chrome.
+// On phones the camera is requested synchronously inside this tap (mobile Safari / Chrome permission rules).
+// The listener stays attached so a denied / interrupted attempt can always be retried without reloading.
+gestureGate.addEventListener('click', async () => {
+    if (gestureGate.dataset.busy) return;
+    gestureGate.dataset.busy = '1';
+    gestureGate.disabled = true;
+    document.body.classList.remove('touch-pending');
+    gestureGate.hidden = true;
+    await startGestures();
+    delete gestureGate.dataset.busy;
+    gestureGate.disabled = false;
+});
 if (TOUCH_DEVICE) {
     document.body.classList.add('touch-pending');
+    setGateLabel('轻触开启手势');
     gestureGate.hidden = false;
-    gestureGate.addEventListener('click', () => {
-        if (gestureGate.dataset.busy) return;
-        gestureGate.dataset.busy = '1';
-        document.body.classList.remove('touch-pending');
-        gestureGate.hidden = true;
-        startGestures();
-        delete gestureGate.dataset.busy;
-    }, { once: true });
 } else {
     startGestures();
 }
