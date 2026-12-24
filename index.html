@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <meta name="theme-color" content="#03100c">
-    <title>L’Étoile · 星愿</title>
+    <title>顺顺栗栗 · 岁岁年年</title>
     <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-    <meta name="description" content="一棵由香槟金尘与松绿星辉织成的圣诞树。握拳聚星成树，张手化作星河。">
+    <meta name="description" content="顺顺送给栗栗的圣诞礼物：先拆开一只藏着星光的礼盒。">
     <link rel="stylesheet" href="css/style.css">
     <script type="importmap">
     {
@@ -18,7 +18,7 @@
     }
     </script>
 </head>
-<body>
+<body class="gift-locked">
     <div class="atelier" aria-hidden="true">
         <div class="aura"></div>
         <canvas id="scene"></canvas>
@@ -27,12 +27,12 @@
     </div>
 
     <header class="topbar">
-        <div class="brand" aria-label="L’Étoile 星愿">
+        <div class="brand" aria-label="顺顺栗栗">
             <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true">
                 <path d="M20 1.5c.9 10.6 3.2 15.1 18.5 18.5C23.2 23.4 20.9 27.9 20 38.5 19.1 27.9 16.8 23.4 1.5 20 16.8 16.6 19.1 12.1 20 1.5Z" fill="currentColor"/>
             </svg>
-            <span class="brand-name">L’Étoile</span>
-            <span class="brand-cn">星愿</span>
+            <span class="brand-name">顺顺栗栗</span>
+            <span class="brand-cn">SHUN &amp; LI</span>
         </div>
 
         <div class="status" id="status" role="status" aria-live="polite">
@@ -50,10 +50,8 @@
     </header>
 
     <main class="editorial">
-        <section class="greeting" aria-label="圣诞祝福">
-            <p class="dedication">Pour toi</p>
-            <h1><span>Merry Christmas,</span><em>my love.</em></h1>
-            <p class="wish">愿这一树星尘，只为你闪耀。</p>
+        <section class="greeting" aria-label="顺顺栗栗，岁岁年年">
+            <h1><span>顺顺栗栗，</span><em>岁岁年年。</em></h1>
         </section>
 
         <section class="gesture-panel" aria-label="手势说明">
@@ -75,11 +73,65 @@
         <span>轻触开启手势</span>
     </button>
 
+    <div class="gift-veil" id="giftVeil" role="dialog" aria-modal="true" aria-label="顺顺栗栗，岁岁年年。">
+        <button class="gift-box" id="giftBox" type="button" aria-label="点一下，拆开礼物">
+            <span class="gift-aura" aria-hidden="true"></span>
+            <span class="gift-rays" aria-hidden="true"></span>
+            <span class="gift-body" aria-hidden="true">
+                <span class="ribbon ribbon-h"></span>
+                <span class="ribbon ribbon-v"></span>
+                <span class="gift-inner-light"></span>
+            </span>
+            <span class="gift-lid" aria-hidden="true">
+                <span class="lid-band"></span>
+                <svg class="gift-bow" viewBox="0 0 220 150">
+                    <defs>
+                        <linearGradient id="bowGold" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0" stop-color="#8f5c27"/>
+                            <stop offset="0.2" stop-color="#ffe6a8"/>
+                            <stop offset="0.42" stop-color="#f4c978"/>
+                            <stop offset="0.62" stop-color="#c9924c"/>
+                            <stop offset="0.82" stop-color="#ffe2a0"/>
+                            <stop offset="1" stop-color="#a16d31"/>
+                        </linearGradient>
+                        <linearGradient id="tailGold" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0" stop-color="#d9a65f"/>
+                            <stop offset="0.46" stop-color="#ffe9ae"/>
+                            <stop offset="1" stop-color="#b07b3d"/>
+                        </linearGradient>
+                        <radialGradient id="bowKnot" cx="38%" cy="32%" r="78%">
+                            <stop offset="0" stop-color="#fff4cf"/>
+                            <stop offset="0.42" stop-color="#f6d387"/>
+                            <stop offset="1" stop-color="#b57a38"/>
+                        </radialGradient>
+                    </defs>
+                    <path d="M104 105 C88 117 68 132 40 143 C58 126 74 108 92 92 Z" fill="url(#tailGold)"/>
+                    <path d="M116 105 C132 117 152 132 180 143 C162 126 146 108 128 92 Z" fill="url(#tailGold)"/>
+                    <path d="M105 98 C88 64 57 29 26 31 C4 33 -2 57 13 77 C29 98 69 103 105 102 Z" fill="url(#bowGold)" stroke="rgba(255,240,196,0.5)" stroke-width="1.2"/>
+                    <path d="M115 98 C132 64 163 29 194 31 C216 33 222 57 207 77 C191 98 151 103 115 102 Z" fill="url(#bowGold)" stroke="rgba(255,240,196,0.5)" stroke-width="1.2"/>
+                    <path d="M102 96 C83 74 58 49 35 43 C27 49 28 68 43 81 C57 92 83 97 102 96 Z" fill="rgba(92,52,18,0.36)"/>
+                    <path d="M118 96 C137 74 162 49 185 43 C193 49 192 68 177 81 C163 92 137 97 118 96 Z" fill="rgba(92,52,18,0.36)"/>
+                    <path d="M41 43 C64 46 86 64 103 90" fill="none" stroke="rgba(255,246,210,0.6)" stroke-width="2" stroke-linecap="round"/>
+                    <path d="M179 43 C156 46 134 64 117 90" fill="none" stroke="rgba(255,246,210,0.6)" stroke-width="2" stroke-linecap="round"/>
+                    <rect x="92" y="82" width="36" height="31" rx="12" fill="url(#bowKnot)" stroke="rgba(255,244,205,0.58)" stroke-width="1.2"/>
+                    <path d="M100 89 C106 86 114 86 120 89" fill="none" stroke="rgba(255,255,238,0.6)" stroke-width="1.5" stroke-linecap="round"/>
+                </svg>
+            </span>
+            <span class="gift-dust gd1" aria-hidden="true"></span>
+            <span class="gift-dust gd2" aria-hidden="true"></span>
+            <span class="gift-dust gd3" aria-hidden="true"></span>
+            <span class="gift-dust gd4" aria-hidden="true"></span>
+            <span class="gift-dust gd5" aria-hidden="true"></span>
+            <span class="gift-dust gd6" aria-hidden="true"></span>
+        </button>
+        <p class="gift-phrase" aria-hidden="true"><span>顺顺栗栗，</span><em>岁岁年年。</em></p>
+    </div>
+
     <div class="focus-view" id="focusView" aria-hidden="true">
         <figure class="focus-figure">
             <div class="focus-frame"><img id="focusImg" alt="一帧回忆"></div>
             <figcaption>
-                <span class="caption-fr">Un souvenir précieux</span>
+                <span class="caption-fr">Shun &amp; Li</span>
                 <span class="caption-cn">这一刻，值得被星光记住。</span>
                 <span class="caption-hint">轻触任意处收起</span>
             </figcaption>

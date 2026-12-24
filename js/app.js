@@ -133,6 +133,28 @@ const focusImg = document.getElementById('focusImg');
 const toastEl = document.getElementById('toast');
 const dropVeil = document.getElementById('dropVeil');
 const gestureGate = document.getElementById('gestureGate');
+const giftVeil = document.getElementById('giftVeil');
+const giftBox = document.getElementById('giftBox');
+
+// The curtain stays down until she taps the box. reveal remains 0, so the tree is still hidden inside the light.
+let giftOpened = false;
+let giftOpenedAt = 0;
+function openGift() {
+    if (giftOpened) return;
+    giftOpened = true;
+    giftOpenedAt = performance.now();
+    giftVeil.classList.add('is-opening');
+    giftVeil.setAttribute('aria-hidden', 'true');
+    giftBox.disabled = true;
+    giftBox.blur();
+    // the lid is airborne at ~150 ms; the first boughs ignite underneath it, then the veil lifts
+    setTimeout(() => {
+        giftVeil.classList.add('is-gone');
+        document.body.classList.remove('gift-locked');
+    }, 1450);
+    setTimeout(() => { giftVeil.hidden = true; }, 2100);
+}
+giftBox.addEventListener('click', openGift);
 
 function setStatus(text, state = '') {
     if (statusText.textContent === text && statusEl.dataset.state === state) return;
@@ -740,6 +762,77 @@ spin.add(lights);
 const motes = buildMotes();
 scene.add(motes);
 
+/* ————————————————————————————— 5 · Silk ribbons: garnet velvet + champagne satin ————————————————————————————— */
+
+const ribbons = [];
+function buildRibbon(style) {
+    const { turns, dir, startT, endT, phase, width, segments, cols, radiusFactor, edgeHex, sheenHex, baseOpacity, flutter } = style;
+    const edge = new THREE.Color(edgeHex);
+    const sheen = new THREE.Color(sheenHex);
+    const positions = new Float32Array((segments + 1) * cols * 3);
+    const colors = new Float32Array((segments + 1) * cols * 3);
+    const indices = [];
+    const halfT = width / (2 * TREE.height);
+
+    for (let r = 0; r <= segments; r++) {
+        const u = r / segments;
+        const centreT = lerp(startT, endT, u);
+        const theta = phase + dir * turns * TAU * u;
+        const cosT = Math.cos(theta), sinT = Math.sin(theta);
+        // satin catches light in soft travelling folds along its length
+        const fold = 0.58 + 0.42 * Math.pow(0.5 + 0.5 * Math.sin(u * TAU * turns * 1.45 + phase + dir * 0.7), 1.7);
+        for (let c = 0; c < cols; c++) {
+            const s = -1 + 2 * c / (cols - 1);
+            const t = clamp(centreT + s * halfT, 0.012, 0.955);
+            const radius = TREE.radius * Math.pow(1 - t, 1.02) * radiusFactor + 0.08;
+            const ripple = Math.sin(u * TAU * turns * 1.25 + s * 1.8 + phase) * flutter * (1 - t * 0.35);
+            const y = TREE.baseY + t * TREE.height + ripple;
+            const idx = (r * cols + c) * 3;
+            positions[idx] = Math.cos(theta) * radius;
+            positions[idx + 1] = y;
+            positions[idx + 2] = Math.sin(theta) * radius;
+
+            // deep edges, luminous silk along the crown of the ribbon
+            const ridge = Math.exp(-s * s * 2.25);
+            const lit = clamp(ridge * fold, 0, 1);
+            colors[idx] = lerp(edge.r, sheen.r, lit);
+            colors[idx + 1] = lerp(edge.g, sheen.g, lit);
+            colors[idx + 2] = lerp(edge.b, sheen.b, lit);
+        }
+    }
+    for (let r = 0; r < segments; r++) {
+        for (let c = 0; c < cols - 1; c++) {
+            const a = r * cols + c, b = (r + 1) * cols + c, d = (r + 1) * cols + c + 1, e = r * cols + c + 1;
+            indices.push(a, b, d, a, d, e);
+        }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    geo.setIndex(indices);
+    geo.setDrawRange(0, 0);
+    const mat = new THREE.MeshBasicMaterial({
+        vertexColors: true,
+        transparent: true,
+        opacity: 0,
+        depthTest: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        toneMapped: false,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.frustumCulled = false;
+    mesh.renderOrder = 0;
+    mesh.visible = false;
+    spin.add(mesh);
+    ribbons.push({ mesh, mat, segments, cols, baseOpacity });
+}
+
+// a wide garnet velvet ribbon with a soft rose sheen
+buildRibbon({ turns: 2.62, dir: 1, startT: 0.052, endT: 0.862, phase: -0.55, width: 0.39, segments: 640, cols: 9, radiusFactor: 0.948, edgeHex: '#26060f', sheenHex: '#a83a50', baseOpacity: 0.95, flutter: 0.055 });
+// a finer champagne-gold satin criss-crossing the other way
+buildRibbon({ turns: 2.08, dir: -1, startT: 0.082, endT: 0.892, phase: 2.2, width: 0.23, segments: 600, cols: 7, radiusFactor: 0.975, edgeHex: '#8a521f', sheenHex: '#ffe2a0', baseOpacity: 0.96, flutter: 0.045 });
+
 /* ————————————————————————————— Memory lockets (user photos, local only) ————————————————————————————— */
 
 const photos = [];
@@ -852,6 +945,9 @@ function layoutPhotos() {
         const theta = i * GOLDEN + 0.85 + (i % 3) * 0.11;
         const rad = TREE.radius * Math.pow(1 - t, 1.02) * 0.845 + 0.05;
         p.treePos.set(Math.cos(theta) * rad, TREE.baseY + t * TREE.height - 0.18, Math.sin(theta) * rad);
+        // as the tree unfurls from the box, lockets bloom one after another from the lower boughs upward
+        const heightNorm = clamp((p.treePos.y - TREE.bottom) / (TREE.top - TREE.bottom), 0, 1);
+        p.revealAt = 0.22 + heightNorm * 1.22;
 
         // in the galaxy they drift along the outer arms like little constellations
         const gr = 3.55 + ((i * 1.57) % 5.9);
@@ -914,7 +1010,7 @@ function hangPhoto(img, url, delay = 0) {
     sprite.scale.set(0.01, 0.01, 1);
     sprite.renderOrder = 5;
     spin.add(sprite);
-    photos.push({ sprite, url, appear: -delay, phase: rng() * TAU, treePos: new THREE.Vector3(), galaxyPos: new THREE.Vector3(), baseScale: 1, sizeJitter: 0.965 + rng() * 0.075 });
+    photos.push({ sprite, url, appear: 0, revealAt: 0, phase: rng() * TAU, treePos: new THREE.Vector3(), galaxyPos: new THREE.Vector3(), baseScale: 1, sizeJitter: 0.965 + rng() * 0.075 });
 }
 
 // Curated photographs baked alongside the page (assets/photos/manifest.json). They arrive with the gift.
@@ -934,7 +1030,7 @@ async function loadBakedPhotos() {
         let added = 0;
         for (const r of settled) {
             if (r.status !== 'fulfilled') continue;
-            hangPhoto(r.value.img, r.value.url, 0.07 * added);
+            hangPhoto(r.value.img, r.value.url, 0);
             added++;
         }
         if (added) { layoutPhotos(); updatePhotoCounter(); }
@@ -943,18 +1039,22 @@ async function loadBakedPhotos() {
     }
 }
 
-function updatePhotos(dt, time, bloomEase) {
+function updatePhotos(dt, time, bloomEase, revealNow) {
     for (const p of photos) {
-        p.appear = Math.min(1, p.appear + dt * 1.15);
-        const ap = easeOut(clamp(p.appear, 0, 1));
+        // wait until the growing boughs reach this locket's height; then it blooms out of the dust
+        if (revealNow >= p.revealAt) p.appear = Math.min(1, p.appear + dt * (REDUCED ? 2.4 : 1.52));
+        const raw = clamp(p.appear, 0, 1);
+        const ap = easeOut(raw);
+        const alpha = smoothstep(0, 0.58, raw);
         const bob = Math.sin(time * 0.72 + p.phase) * 0.075 * (1 - bloomEase);
+        // a subtle outward breath as it first materialises
         p.sprite.position.lerpVectors(p.treePos, p.galaxyPos, bloomEase);
-        p.sprite.position.y += bob;
+        p.sprite.position.y += bob + (1 - ap) * 0.12 * (1 - bloomEase);
         const pulse = 1 + Math.sin(time * 0.9 + p.phase) * 0.022 * (1 - bloomEase);
-        const sc = p.baseScale * pulse * lerp(1, 0.86, bloomEase) * (0.70 + 0.30 * ap);
-        p.sprite.scale.set(sc, sc, 1);
-        p.sprite.material.opacity = ap * lerp(1, 0.9, bloomEase);
-        p.sprite.material.rotation = Math.sin(time * 0.24 + p.phase) * 0.045 * (1 - bloomEase);
+        const sc = p.baseScale * pulse * lerp(1, 0.86, bloomEase) * (0.06 + 0.94 * ap);
+        p.sprite.scale.set(Math.max(sc, 0.001), Math.max(sc, 0.001), 1);
+        p.sprite.material.opacity = alpha * lerp(1, 0.9, bloomEase);
+        p.sprite.material.rotation = Math.sin(time * 0.24 + p.phase) * 0.045 * (1 - bloomEase) + (1 - ap) * 0.52;
     }
 }
 
@@ -1231,7 +1331,7 @@ resize();
 /* ————————————————————————————— Animation ————————————————————————————— */
 
 let elapsed = 0;
-let reveal = REDUCED ? 10 : 0;
+let reveal = 0;
 let bloom = 0;
 let previousNow = performance.now();
 
@@ -1240,7 +1340,9 @@ function frame(now) {
     const dt = Math.min(0.05, Math.max(0.001, (now - previousNow) / 1000));
     previousNow = now;
     elapsed += dt * (REDUCED ? 0.35 : 1);
-    reveal = REDUCED ? 10 : Math.min(10, reveal + dt);
+    if (giftOpened && (REDUCED || now - giftOpenedAt > 185)) {
+        reveal = REDUCED ? 10 : Math.min(10, reveal + dt * 1.04);
+    }
 
     const targetBloom = mode === 'GALAXY' ? 1 : 0;
     bloom = THREE.MathUtils.damp(bloom, targetBloom, 1.5, dt);
@@ -1260,6 +1362,16 @@ function frame(now) {
     motesMat.uniforms.uReveal.value = smoothstep(0.2, 1.7, reveal);
     backdropMat.uniforms.uTime.value = elapsed;
 
+    // the silk ribbons unfurl upward from the roots as the gift opens, then dissolve into the galaxy
+    const ribbonProgress = smoothstep(0.08, 1.78, reveal);
+    const ribbonFade = smoothstep(0.02, 0.26, reveal) * (1 - bloomEase);
+    for (const rb of ribbons) {
+        const indexCount = Math.floor(rb.segments * ribbonProgress) * (rb.cols - 1) * 6;
+        rb.mesh.geometry.setDrawRange(0, indexCount);
+        rb.mat.opacity = rb.baseOpacity * ribbonFade;
+        rb.mesh.visible = indexCount > 0 && ribbonFade > 0.002;
+    }
+
     // hand steers the turning of the boughs / galaxy
     handDrive = THREE.MathUtils.damp(handDrive, hand.detected ? hand.x : 0, 2.1, dt);
     const baseSpin = mode === 'GALAXY' ? 0.072 : 0.050;
@@ -1278,7 +1390,7 @@ function frame(now) {
     const starScale = lerp(3.55, 4.35, bloomEase) * sparkle * bump;
     star.scale.set(starScale, starScale, 1);
 
-    updatePhotos(dt, elapsed, bloomEase);
+    if (giftOpened) updatePhotos(dt, elapsed, bloomEase, reveal);
 
     controls.update();
     renderer.render(scene, camera);
@@ -1305,7 +1417,7 @@ if (TOUCH_DEVICE) {
 
 // preview hooks for ?debug=1 (used to check gestures without a camera)
 if (new URLSearchParams(location.search).has('debug')) {
-    window.__etoile = { setMode, toggleMode, enterFocus, leaveFocus, photos };
+    window.__etoile = { setMode, toggleMode, enterFocus, leaveFocus, openGift, photos };
 }
 
 // allow the browser to release the WebGL context cleanly on hot reload
