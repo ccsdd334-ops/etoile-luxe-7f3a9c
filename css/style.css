@@ -850,20 +850,15 @@ body.gift-locked .editorial * { pointer-events: none !important; }
     gap: 9px;
     margin-top: 34px;
 }
-.caption-fr {
-    font-family: var(--serif-fr);
-    font-style: italic;
-    font-size: 29px;
+.caption-pair {
+    font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Cormorant Garamond", Georgia, serif;
+    font-size: 34px;
     font-weight: 500;
-    letter-spacing: 0.035em;
+    font-style: normal;
+    line-height: 1.15;
+    letter-spacing: 0.08em;
     color: #efd49a;
-    text-shadow: 0 0 22px rgba(255, 200, 110, 0.24);
-}
-.caption-cn {
-    font-family: var(--serif-cn);
-    font-size: 14px;
-    letter-spacing: 0.25em;
-    color: rgba(247, 231, 198, 0.68);
+    filter: drop-shadow(0 0 16px rgba(255, 200, 110, 0.22));
 }
 .caption-hint {
     margin-top: 17px;
@@ -1030,8 +1025,7 @@ body.ui-hidden .editorial * { pointer-events: none !important; }
     .gift-box { transform: scale(0.9); margin: -8px 0; }
     .gift-veil.is-opening .gift-rays { /* keep the burst inside narrow screens */ max-width: 100vw; }
     .focus-view figcaption { margin-top: 28px; }
-    .caption-fr { font-size: 26px; }
-    .caption-cn { font-size: 13px; }
+    .caption-pair { font-size: 32px; }
     .drop-inner p { padding: 0 24px; font-size: 20px; letter-spacing: 0.18em; }
 }
 

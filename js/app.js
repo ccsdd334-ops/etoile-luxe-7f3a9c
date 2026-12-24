@@ -829,9 +829,149 @@ function buildRibbon(style) {
 }
 
 // a wide garnet velvet ribbon with a soft rose sheen
-buildRibbon({ turns: 2.62, dir: 1, startT: 0.052, endT: 0.862, phase: -0.55, width: 0.39, segments: 640, cols: 9, radiusFactor: 0.948, edgeHex: '#26060f', sheenHex: '#a83a50', baseOpacity: 0.95, flutter: 0.055 });
+const VELVET_RIBBON = { turns: 2.62, dir: 1, startT: 0.052, endT: 0.862, phase: -0.55, width: 0.39, segments: 640, cols: 9, radiusFactor: 0.948, edgeHex: '#26060f', sheenHex: '#a83a50', baseOpacity: 0.95, flutter: 0.055 };
 // a finer champagne-gold satin criss-crossing the other way
-buildRibbon({ turns: 2.08, dir: -1, startT: 0.082, endT: 0.892, phase: 2.2, width: 0.23, segments: 600, cols: 7, radiusFactor: 0.975, edgeHex: '#8a521f', sheenHex: '#ffe2a0', baseOpacity: 0.96, flutter: 0.045 });
+const GOLD_RIBBON = { turns: 2.08, dir: -1, startT: 0.082, endT: 0.892, phase: 2.2, width: 0.23, segments: 600, cols: 7, radiusFactor: 0.975, edgeHex: '#8a521f', sheenHex: '#ffe2a0', baseOpacity: 0.96, flutter: 0.045 };
+buildRibbon(VELVET_RIBBON);
+buildRibbon(GOLD_RIBBON);
+
+/* ————————————————————————————— 6 · Jewels on the ribbons: glossy baubles, pearls and tiny star charms ————————————————————————————— */
+
+const ornaments = [];
+const baubleTexCache = {};
+const BAUBLE_PALETTES = {
+    champagne: { hi: '#fff8e1', light: '#ffe6a6', base: '#e2ad62', mid: '#b77a3a', dark: '#6e3d18', glow: 'rgba(255,204,120,0.38)' },
+    rose: { hi: '#fff1e6', light: '#ffcdb5', base: '#e79a86', mid: '#b5655a', dark: '#73372f', glow: 'rgba(255,170,150,0.32)' },
+    pearl: { hi: '#ffffff', light: '#fff9ea', base: '#efdcb8', mid: '#bfa477', dark: '#806744', glow: 'rgba(255,238,205,0.32)' },
+    garnet: { hi: '#ffd9c9', light: '#e06a74', base: '#a32b43', mid: '#741a34', dark: '#3d0a20', glow: 'rgba(230,70,95,0.28)' },
+    emerald: { hi: '#e6fff2', light: '#7bd6aa', base: '#1f906a', mid: '#146149', dark: '#073a2c', glow: 'rgba(60,210,155,0.24)' },
+};
+
+function baubleTexture(kind) {
+    if (baubleTexCache[kind]) return baubleTexCache[kind];
+    const p = BAUBLE_PALETTES[kind];
+    const S = 192;
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = S;
+    const x = cv.getContext('2d');
+    const c = S / 2, R = 68;
+    x.clearRect(0, 0, S, S);
+    // soft candle-lit bloom around the glass
+    const glow = x.createRadialGradient(c, c, R * 0.65, c, c, S * 0.5);
+    glow.addColorStop(0, p.glow);
+    glow.addColorStop(0.56, p.glow.replace(/[\d.]+\)$/, '0.09)'));
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = glow;
+    x.fillRect(0, 0, S, S);
+    // polished glass sphere: light falls from the upper left
+    const sphere = x.createRadialGradient(c - R * 0.32, c - R * 0.38, R * 0.04, c, c, R * 1.04);
+    sphere.addColorStop(0, p.hi);
+    sphere.addColorStop(0.18, p.light);
+    sphere.addColorStop(0.44, p.base);
+    sphere.addColorStop(0.76, p.mid);
+    sphere.addColorStop(1, p.dark);
+    x.beginPath(); x.arc(c, c, R, 0, TAU); x.fillStyle = sphere; x.fill();
+    // warm reflected light kissing the lower rim
+    x.save();
+    x.beginPath(); x.arc(c, c, R - 1.5, 0, TAU); x.clip();
+    const rim = x.createRadialGradient(c + R * 0.22, c + R * 0.56, 0, c + R * 0.16, c + R * 0.48, R * 0.82);
+    rim.addColorStop(0, 'rgba(255,238,206,0.32)');
+    rim.addColorStop(0.5, 'rgba(255,210,150,0.07)');
+    rim.addColorStop(1, 'rgba(255,210,150,0)');
+    x.fillStyle = rim; x.fillRect(0, 0, S, S);
+    x.restore();
+    // crisp specular window + tiny satellite glint
+    x.save();
+    x.fillStyle = 'rgba(255,255,248,0.92)';
+    x.beginPath(); x.ellipse(c - R * 0.33, c - R * 0.4, R * 0.17, R * 0.105, -0.62, 0, TAU); x.fill();
+    x.fillStyle = 'rgba(255,255,248,0.62)';
+    x.beginPath(); x.arc(c - R * 0.5, c - R * 0.13, R * 0.052, 0, TAU); x.fill();
+    x.restore();
+    x.lineWidth = 1.1; x.strokeStyle = 'rgba(255,244,220,0.28)';
+    x.beginPath(); x.arc(c, c, R - 1.2, 0.15, 1.35); x.stroke();
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    baubleTexCache[kind] = tex;
+    return tex;
+}
+
+function ribbonPoint(style, u, side = 0, lift = 0.06) {
+    const t = clamp(lerp(style.startT, style.endT, u), 0.015, 0.95);
+    const theta = style.phase + style.dir * style.turns * TAU * u + side * 0.038;
+    const radius = TREE.radius * Math.pow(1 - t, 1.02) * style.radiusFactor + 0.08 + lift;
+    return new THREE.Vector3(Math.cos(theta) * radius, TREE.baseY + t * TREE.height, Math.sin(theta) * radius);
+}
+
+function addBauble(style, u, kind, sizeWorld, lift, kindStars = false) {
+    const mat = new THREE.SpriteMaterial({ map: baubleTexture(kind), transparent: true, depthTest: false, depthWrite: false, opacity: 0 });
+    const sprite = new THREE.Sprite(mat);
+    sprite.position.copy(ribbonPoint(style, u, 0, lift));
+    sprite.scale.set(0.001, 0.001, 1);
+    sprite.renderOrder = 3;
+    sprite.visible = false;
+    spin.add(sprite);
+    ornaments.push({ sprite, mat, kind: 'bauble', u, baseScale: sizeWorld, phase: rng() * TAU, speed: 0.6 + rng() * 1.1, alpha: 0.95 });
+}
+
+function buildOrnaments() {
+    random = mulberry32(0x0a11ce77);
+    const jewelKinds = [['champagne', 0.30], ['rose', 0.22], ['pearl', 0.20], ['garnet', 0.18], ['emerald', 0.10]];
+    // larger cut-glass baubles hanging from the lower edge of the garnet velvet ribbon
+    for (let i = 0; i < 23; i++) {
+        const u = 0.065 + (i / 22) * 0.865 + (rng() - 0.5) * 0.012;
+        const kind = pick(jewelKinds);
+        const size = 0.35 + Math.pow(rng(), 1.65) * 0.27;
+        addBauble(VELVET_RIBBON, clamp(u, 0.04, 0.94), kind, size, 0.075);
+    }
+    // seed pearls and tiny gold beads stitched along the champagne satin ribbon
+    const pearlKinds = [['pearl', 0.46], ['champagne', 0.30], ['rose', 0.24]];
+    for (let i = 0; i < 19; i++) {
+        const u = 0.045 + (i / 18) * 0.91 + (rng() - 0.5) * 0.012;
+        addBauble(GOLD_RIBBON, clamp(u, 0.04, 0.955), pick(pearlKinds), 0.225 + rng() * 0.115, 0.075);
+    }
+    // fine diamond-star charms floating between the boughs, each on its own twinkle clock
+    const starTints = ['#fff2cf', '#ffe3a4', '#fff7e4', '#ffd9b0'];
+    for (let i = 0; i < 26; i++) {
+        const tt = 0.115 + Math.pow(rng(), 0.82) * 0.79;
+        const theta = i * GOLDEN + rng() * 0.65;
+        const rr = TREE.radius * Math.pow(1 - tt, 1.02) * (0.79 + rng() * 0.27);
+        const mat = new THREE.SpriteMaterial({ map: starMat.map, color: new THREE.Color(starTints[Math.floor(rng() * starTints.length)]), transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
+        const sprite = new THREE.Sprite(mat);
+        sprite.position.set(Math.cos(theta) * rr, TREE.baseY + tt * TREE.height + (rng() - 0.5) * 0.35, Math.sin(theta) * rr);
+        sprite.scale.set(0.001, 0.001, 1);
+        sprite.renderOrder = 3;
+        sprite.visible = false;
+        spin.add(sprite);
+        ornaments.push({ sprite, mat, kind: 'star', revealAt: 0.34 + tt * 1.28 + rng() * 0.12, baseScale: 0.22 + Math.pow(rng(), 1.8) * 0.34, phase: rng() * TAU, speed: 1.2 + rng() * 2.8, dir: rng() < 0.5 ? -1 : 1, alpha: 0.94 });
+    }
+}
+buildOrnaments();
+
+function updateOrnaments(revealNow, bloomEase, time) {
+    const treeVisible = 1 - bloomEase;
+    const ribbonProgress = smoothstep(0.06, 1.72, revealNow);
+    for (const o of ornaments) {
+        let a, sc, op;
+        if (o.kind === 'bauble') {
+            a = smoothstep(o.u - 0.012, o.u + 0.075, ribbonProgress);
+            const pulse = 0.92 + 0.08 * Math.sin(time * o.speed + o.phase);
+            sc = o.baseScale * (0.28 + 0.72 * easeOut(a)) * (0.97 + 0.03 * pulse);
+            op = a * treeVisible * o.alpha * pulse;
+        } else {
+            a = smoothstep(o.revealAt - 0.05, o.revealAt + 0.18, revealNow);
+            const tw = 0.42 + 0.58 * Math.pow(0.5 + 0.5 * Math.sin(time * o.speed + o.phase), 2.1);
+            sc = o.baseScale * (0.52 + 0.48 * easeOut(a)) * (0.72 + 0.32 * tw);
+            op = a * treeVisible * o.alpha * tw;
+            o.mat.rotation = time * 0.075 * o.dir + o.phase * 0.2;
+        }
+        if (sc <= 0.001 || op <= 0.002) { o.sprite.visible = false; o.mat.opacity = 0; }
+        else {
+            o.sprite.visible = true;
+            o.mat.opacity = op;
+            o.sprite.scale.set(sc, sc, 1);
+        }
+    }
+}
 
 /* ————————————————————————————— Memory lockets (user photos, local only) ————————————————————————————— */
 
@@ -954,7 +1094,8 @@ function layoutPhotos() {
         const ga = i * GOLDEN * 0.86 + 0.42;
         p.galaxyPos.set(Math.cos(ga) * gr * galaxyScale, 0.3 + Math.sin(i * 1.7) * 0.22, Math.sin(ga) * gr * galaxyScale);
 
-        p.baseScale = (n <= 3 ? 1.58 : n <= 6 ? 1.36 : n <= 10 ? 1.22 : n <= 16 ? 1.06 : 0.92) * p.sizeJitter * (TOUCH_DEVICE ? 1.18 : 1);
+        // on the tree the lockets are delicate little charms; they only open out large once they scatter into the galaxy
+        p.baseScale = (n <= 3 ? 1.02 : n <= 6 ? 0.92 : n <= 10 ? 0.84 : n <= 16 ? 0.78 : 0.68) * p.sizeJitter * (TOUCH_DEVICE ? 1.18 : 1);
     }
 }
 
@@ -1051,7 +1192,7 @@ function updatePhotos(dt, time, bloomEase, revealNow) {
         p.sprite.position.lerpVectors(p.treePos, p.galaxyPos, bloomEase);
         p.sprite.position.y += bob + (1 - ap) * 0.12 * (1 - bloomEase);
         const pulse = 1 + Math.sin(time * 0.9 + p.phase) * 0.022 * (1 - bloomEase);
-        const sc = p.baseScale * pulse * lerp(1, 0.86, bloomEase) * (0.06 + 0.94 * ap);
+        const sc = p.baseScale * pulse * lerp(1, 1.68, bloomEase) * (0.06 + 0.94 * ap);
         p.sprite.scale.set(Math.max(sc, 0.001), Math.max(sc, 0.001), 1);
         p.sprite.material.opacity = alpha * lerp(1, 0.9, bloomEase);
         p.sprite.material.rotation = Math.sin(time * 0.24 + p.phase) * 0.045 * (1 - bloomEase) + (1 - ap) * 0.52;
@@ -1371,6 +1512,7 @@ function frame(now) {
         rb.mat.opacity = rb.baseOpacity * ribbonFade;
         rb.mesh.visible = indexCount > 0 && ribbonFade > 0.002;
     }
+    updateOrnaments(reveal, bloomEase, elapsed);
 
     // hand steers the turning of the boughs / galaxy
     handDrive = THREE.MathUtils.damp(handDrive, hand.detected ? hand.x : 0, 2.1, dt);
