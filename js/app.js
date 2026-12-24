@@ -147,6 +147,8 @@ function openGift() {
     giftVeil.setAttribute('aria-hidden', 'true');
     giftBox.disabled = true;
     giftBox.blur();
+    // On a phone, this very tap is the user gesture: request the front camera right now, automatically.
+    if (TOUCH_DEVICE && !gestureStarting && !gestureLoopRunning) startGestures();
     // the lid is airborne at ~150 ms; the first boughs ignite underneath it, then the veil lifts
     setTimeout(() => {
         giftVeil.classList.add('is-gone');
@@ -1333,7 +1335,8 @@ function setGateLabel(label) {
 
 function showGestureRetry(label, message) {
     if (TOUCH_DEVICE) {
-        document.body.classList.add('touch-pending');
+        document.body.classList.remove('touch-pending', 'camera-live');
+        document.body.classList.add('gesture-failed');
         setGateLabel(label);
         gestureGate.hidden = false;
         gestureGate.disabled = false;
@@ -1377,6 +1380,7 @@ async function startGestures() {
         video.setAttribute('playsinline', '');
         video.setAttribute('webkit-playsinline', '');
         video.style.display = 'block';
+        if (TOUCH_DEVICE) document.body.classList.add('camera-live');
         // do not await play here: attaching and playing straight away keeps iOS happy
         const playPromise = video.play();
         if (playPromise && playPromise.catch) playPromise.catch(() => {});
@@ -1432,6 +1436,7 @@ async function startGestures() {
     try { await video.play(); } catch (_) { /* muted + playsinline normally plays */ }
     cameraStream.getVideoTracks().forEach((track) => {
         track.addEventListener('ended', () => {
+            document.body.classList.remove('camera-live');
             if (gestureLoopRunning) setStatus('摄像头被系统暂停 · 轻触重试', 'dim');
         });
     });
@@ -1636,16 +1641,15 @@ gestureGate.addEventListener('click', async () => {
     if (gestureGate.dataset.busy) return;
     gestureGate.dataset.busy = '1';
     gestureGate.disabled = true;
-    document.body.classList.remove('touch-pending');
+    document.body.classList.remove('touch-pending', 'gesture-failed');
     gestureGate.hidden = true;
     await startGestures();
     delete gestureGate.dataset.busy;
     gestureGate.disabled = false;
 });
 if (TOUCH_DEVICE) {
-    document.body.classList.add('touch-pending');
-    setGateLabel('轻触开启手势');
-    gestureGate.hidden = false;
+    // The first tap lands on the gift box. openGift() uses that same gesture to request the camera automatically.
+    gestureGate.hidden = true;
 } else {
     startGestures();
 }

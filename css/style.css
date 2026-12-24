@@ -446,7 +446,8 @@ button:focus-visible {
     animation: gateTwinkle 2.4s ease-in-out infinite;
 }
 .gesture-gate:active { transform: translateX(-50%) scale(0.965); background: rgba(255, 216, 140, 0.22); }
-body.touch-pending .gesture-gate { display: inline-flex; }
+body.touch-pending .gesture-gate,
+body.gesture-failed .gesture-gate { display: inline-flex; }
 body.touch-pending .status { display: none; }
 @keyframes gateGlow {
     0%, 100% { box-shadow: 0 0 0 0 rgba(255, 195, 100, 0), inset 0 1px 0 rgba(255, 240, 200, 0.12); }
@@ -935,6 +936,26 @@ body.is-dropping .drop-veil svg { animation: dropStar 2.6s ease-in-out infinite;
     opacity: 0;
     pointer-events: none;
 }
+/* On a phone the live front camera replaces the little star in the corner, so she can see that gestures are armed. */
+body.camera-live #webcam {
+    left: 22px;
+    top: 22px;
+    bottom: auto;
+    width: 76px;
+    height: 58px;
+    opacity: 0.94;
+    z-index: 65;
+    display: block;
+    object-fit: cover;
+    border-radius: 14px;
+    border: 1px solid rgba(255, 226, 160, 0.58);
+    background: #020b08;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5), 0 0 20px rgba(255, 196, 110, 0.16);
+    transform: scaleX(-1);
+    pointer-events: none;
+    transition: opacity 0.6s ease;
+}
+body.camera-live .brand { opacity: 0; }
 
 body.ui-hidden .topbar,
 body.ui-hidden .editorial { opacity: 0; pointer-events: none; }
